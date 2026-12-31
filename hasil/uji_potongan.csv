@@ -1,0 +1,5 @@
+metode,Precision@10,Recall@10,MRR@10,MAP@10
+Semantic Search,0.6333,0.6936,0.9133,0.6977
+Semantic Search (potongan),0.6467,0.7046,0.9667,0.7186
+Hybrid (RRF),0.6867,0.7719,1.0,0.7891
+Hybrid (potongan),0.6867,0.7669,1.0,0.788

@@ -1,0 +1,4 @@
+jenis,jumlah query,TF-IDF/VSM,BM25,Semantic Search,Hybrid (RRF)
+kata kunci,5,0.806,0.849,0.87,0.863
+konseptual,2,0.818,0.768,0.724,0.756
+parafrasa,8,0.608,0.703,0.584,0.751
