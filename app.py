@@ -1,5 +1,4 @@
 """Prototipe pencarian berita transportasi. Jalankan: streamlit run app.py"""
-import base64
 import html
 import re
 
@@ -8,15 +7,38 @@ import streamlit as st
 
 import ir_core as ic
 
-st.set_page_config(page_title="Pencarian Berita Transportasi", page_icon=":material/signpost:", layout="wide")
+st.set_page_config(page_title="Pencarian Berita Transportasi", page_icon=":material/sailing:", layout="wide")
 st.html(ic.ROOT / "gaya.css")
 
-CONTOH = {
-    "potongan harga tiket kapal saat liburan": "directions_boat",
-    "mahalnya ongkos naik pesawat": "flight",
-    "penerbangan dibatalkan karena gunung meletus": "volcano",
-    "sejarah perkeretaapian Indonesia": "train",
+COMMONS = "https://upload.wikimedia.org/wikipedia/commons/thumb/"
+# Foto dari Wikimedia Commons: (berkas lokal, alamat, lebar, judul, fotografer, lisensi).
+FOTO = {
+    "pembuka": ("pembuka.jpg", "b/b8/Sunset_in_Labuan_Bajo_%2817118707882%29.jpg", 1920, "Labuan Bajo", "Jorge Láscar", "CC BY 2.0"),
+    "laut": ("laut.jpg", "0/06/Bali-Strait_Indonesia_KMP-Niaga-Ferry-II-01.jpg", 1280, "Feri di Selat Bali", "CEphoto, Uwe Aranas", "CC BY-SA 3.0"),
+    "udara": ("udara.jpg", "0/0c/PK-GFA_Boeing_738WL_Garuda_Indonesia_%2812236227404%29.jpg", 1280, "Garuda Indonesia", "Aeroprints.com", "CC BY-SA 3.0"),
+    "gunung": ("gunung.jpg", "4/44/Mount_Bromo_East_Java.jpg", 1280, "Bromo dan Semeru", "Trizul", "CC BY-SA 4.0"),
+    "rel": ("rel.jpg", "d/df/Whoosh_High-speed_Train_in_Tegalluar.jpg", 1280, "Whoosh di Tegalluar", "NFarras", "CC BY-SA 4.0"),
+    "jalan": ("jalan.jpg", "6/68/Transjakarta_DMR-250298.jpg", 1280, "Transjakarta", "デスタサトリア", "CC BY-SA 4.0"),
 }
+# Topik pilihan. Kata dasar (hasil stemming) dipakai untuk menghitung berita yang menyebut topik itu.
+TOPIK = {
+    "laut": dict(nama="Laut", ikon="directions_boat", query="potongan harga tiket kapal saat liburan", posisi="60% 50%",
+                 desk="Pelabuhan, kapal feri, dan penyeberangan antarpulau, dari diskon tiket sampai antrean kendaraan.",
+                 kata={"kapal", "labuh", "feri"}),
+    "udara": dict(nama="Udara", ikon="flight", query="mahalnya ongkos naik pesawat", posisi="9% 50%",
+                  desk="Tarif batas atas, maskapai, dan bandara. Query ini sengaja tidak memakai kata tiket atau tarif.",
+                  kata={"pesawat", "terbang", "bandara", "maskapai"}),
+    "gunung": dict(nama="Erupsi", ikon="volcano", query="penerbangan dibatalkan karena gunung meletus", posisi="48% 50%",
+                   desk="Abu vulkanik yang menutup bandara dan mengubah jadwal penerbangan.",
+                   kata={"erupsi", "vulkanik", "letus"}),
+    "rel": dict(nama="Rel", ikon="train", query="sejarah perkeretaapian Indonesia", posisi="58% 50%",
+                desk="Whoosh, KRL, LRT, MRT, dan kereta antarkota. Topik yang paling banyak muncul di koleksi ini.",
+                kata={"kereta", "perkeretaapian", "krl", "lrt", "mrt", "whoosh"}),
+    "jalan": dict(nama="Bus", ikon="directions_bus", query="tarif dan layanan bus Transjakarta", posisi="52% 50%",
+                  desk="Bus kota dan bus listrik: tarif, rute baru, dan rencana penambahan armada.",
+                  kata={"bus", "transjakarta"}),
+}
+CONTOH = {t["query"]: t for t in TOPIK.values()}
 METODE = {
     "Semantic Search": "Cosine similarity antara embedding query dan embedding dokumen.",
     "BM25": "Kecocokan kata setelah stemming; k1 = 1,2 dan b = 0,75.",
@@ -45,14 +67,25 @@ def highlight(text, query):
     )
 
 
+def buka_hasil(query):
+    st.session_state.query, st.session_state.contoh = query, query if query in CONTOH else None
+    st.session_state.buka_hasil = True
+
+
 def pilih_contoh():
     if st.session_state.contoh:
         st.session_state.query = st.session_state.contoh
 
 
-def lepas_contoh():
-    """Hapus tanda pada contoh bila pengguna mencari query lain."""
-    if st.session_state.query != st.session_state.get("contoh"):
+def pilih_topik():
+    buka_hasil(st.session_state.pilihan.pilih)
+
+
+def cari():
+    """Tombol atau Enter: buka hasil, dan lepas tanda contoh bila query-nya lain."""
+    if st.session_state.query.strip():
+        buka_hasil(st.session_state.query)
+    else:
         st.session_state.contoh = None
 
 
@@ -69,36 +102,111 @@ def koma(v, n=3):
     return f"{v:.{n}f}".replace(".", ",")
 
 
-df, bm25, sem = load_engine()
+def foto(nama):
+    """Alamat foto: berkas di folder static bila ada, selain itu langsung dari Wikimedia Commons."""
+    berkas, alamat, lebar, *_ = FOTO[nama]
+    if (ic.ROOT / "static" / berkas).exists():
+        return f"app/static/{berkas}"
+    return f"{COMMONS}{alamat}/{lebar}px-{alamat.rsplit('/', 1)[1]}"
 
-jalan = base64.b64encode((ic.ROOT / "jalan.svg").read_bytes()).decode()
-st.html(f"""
-<div class="rambu"><div class="rambu-isi">
-  <div><h1>Pencarian Berita Transportasi</h1>
-  <p>Cari di {len(df)} berita ANTARA News menurut makna, kata, atau gabungan keduanya.</p></div>
-  <div class="peta-jalan"><img src="data:image/svg+xml;base64,{jalan}" alt="Jalur Semantic Search dan BM25 menyatu menjadi Hybrid">
-  <span>Semantic Search</span><span>BM25</span><span>Hybrid</span></div>
-</div></div>""")
 
-with st.container(key="cari"):
-    with st.form("form_cari", border=False):
-        a, b = st.columns([5, 1.15], vertical_alignment="bottom")
-        query = a.text_input("Berita apa yang Anda cari?", key="query", placeholder="Misalnya: diskon tiket kapal waktu libur")
-        b.form_submit_button("Cari berita", icon=":material/arrow_forward:", icon_position="right", width="stretch",
-                             on_click=lepas_contoh)
-st.pills("Contoh pencarian", list(CONTOH), key="contoh", on_change=pilih_contoh, width="stretch",
-         format_func=lambda q: f":material/{CONTOH[q]}: {q}")
+def kolom_cari(kunci="cari"):
+    with st.container(key=kunci):
+        with st.form("form_cari", border=False):
+            a, b = st.columns([5, 1], vertical_alignment="center")
+            a.text_input("Berita apa yang Anda cari?", key="query", placeholder="Contoh: diskon tiket kapal", icon=":material/search:", label_visibility="collapsed")
+            b.form_submit_button("Cari", width="stretch", on_click=cari)
 
-tab_cari, tab_banding, tab_eval = st.tabs(["Hasil", "Bandingkan metode", "Evaluasi"])
 
-with tab_cari:
-    kiri, kanan = st.columns([2, 1], gap="large")
-    metode = kiri.segmented_control("Metode", list(METODE), default="Semantic Search", key="metode") or "Semantic Search"
-    top_k = kanan.segmented_control("Jumlah hasil", [5, 10, 15, 20], default=5, key="jumlah") or 5
-    kiri.caption(METODE[metode])
+def kepala(judul, ket):
+    st.session_state.pop("buka_hasil", None)
+    st.html(f'<div class="kepala"><h1>{judul}</h1><p>{ket}</p></div>')
+    kolom_cari()
+    st.pills("Contoh pencarian", list(CONTOH), key="contoh", on_change=pilih_contoh,
+             format_func=lambda q: f":material/{CONTOH[q]['ikon']}: {CONTOH[q]['nama']}")
+    return st.session_state.query
+
+
+@st.cache_data(show_spinner=False)
+def ringkasan():
+    """Angka koleksi untuk Beranda, dihitung langsung dari korpus."""
+    tokens = [set(t) for t in ic.load_tokens(df)]
+    return {
+        "berita": len(df),
+        "kata": round(df["body"].str.split().str.len().mean()),
+        "kosakata": len(bm25.index),
+        "query": len(pd.read_csv(ic.DATA / "queries.csv")),
+        "topik": {k: sum(bool(t & v["kata"]) for t in tokens) for k, v in TOPIK.items()},
+    }
+
+
+def ribuan(n):
+    return f"{n:,}".replace(",", ".")
+
+
+def baca(nama):
+    return (ic.ROOT / "tampilan" / nama).read_text(encoding="utf-8")
+
+
+GAYA = baca("komponen.css")
+kaca = st.components.v2.component("kaca", js=baca("kaca.js"))
+pembuka = st.components.v2.component("pembuka", css=GAYA, js=baca("pembuka.js"), html="""
+<section class="pembuka"><img alt="Perahu di Labuan Bajo saat matahari terbenam"><canvas aria-hidden="true"></canvas>
+<div class="isi"><h1><span>Pencarian</span> <span>Berita</span> <span>Transportasi</span></h1>
+<p class="ket"></p></div></section>""")
+pilihan = st.components.v2.component("pilihan", css=GAYA, js=baca("pilihan.js"), html="""
+<section class="pilihan" aria-label="Pilih topik"><div class="cahaya" aria-hidden="true"></div>
+<div class="atas"><h2>Pilih topik</h2></div>
+<div class="rel"></div>
+<div class="rinci" aria-live="polite"><div><h3 class="nama"></h3><p class="banyak"><span class="jumlah"></span> berita</p></div>
+<div><p class="desk"></p><p class="contoh">Contoh pencarian: <span class="query"></span></p></div>
+<button type="button" class="cari">Lihat beritanya</button></div>
+<div class="posisi"><span class="urut"></span><span class="garis"><i></i></span><span class="total"></span></div></section>""")
+
+
+# ---------- Halaman ----------
+def beranda():
+    if st.session_state.pop("buka_hasil", False):
+        st.switch_page(hal_cari)
+    r = ringkasan()
+    pembuka(key="pembuka", data={"foto": foto("pembuka"), "ket": f"{len(df)} berita ANTARA News, dikumpulkan Oktober 2026"})
+
+    with st.container(key="keterangan"):
+        st.html("<h2>Tulis saja seperti Anda bertanya</h2><p>Semantic Search mencari berita yang maknanya dekat, walaupun katanya berbeda. "
+                "BM25 mencari berita yang katanya sama. Hybrid menggabungkan urutan keduanya.</p>")
+        kolom_cari("cari_utama")
+
+    pilihan(key="pilihan", on_pilih_change=pilih_topik, data={"awal": 1, "topik": [
+        {**{k: t[k] for k in ("nama", "desk", "query", "posisi")}, "foto": foto(k), "alt": FOTO[k][3], "jumlah": r["topik"][k]}
+        for k, t in TOPIK.items()]})
+
+    with st.container(key="koleksi"):
+        angka = [(r["berita"], "Berita", "Artikel transportasi dari ANTARA News"),
+                 (r["kosakata"], "Kata dasar unik", "Setelah stopword dibuang dan kata di-stemming"),
+                 (r["kata"], "Kata per berita", "Rata-rata panjang isi artikel"),
+                 (r["query"], "Query uji", "Dipakai untuk mengukur keempat metode")]
+        st.html('<section class="angka"><h2>Isi koleksi</h2><dl>'
+                + "".join(f"<div><dd>{ribuan(n)}</dd><dt>{a}</dt><p>{b}</p></div>" for n, a, b in angka) + "</dl></section>")
+        berkas = ic.ROOT / "hasil" / "ringkasan_metrik.csv"
+        if berkas.exists():
+            nilai = pd.read_csv(berkas, index_col=0)["MAP@10"].sort_values(ascending=False)
+            palang = "".join(f'<li style="--v:{v};--line:var(--{WARNA[m]})"><span>{m}</span><i></i><b>{koma(v)}</b></li>' for m, v in nilai.items())
+            st.html(f'<section class="tepat"><div><h2>{nilai.index[0].split(" (")[0]} paling tepat</h2>'
+                    f"<p>MAP@10 pada {r['query']} query uji. Makin dekat ke 1, makin baik urutan hasilnya.</p></div><ul>{palang}</ul></section>")
+        st.html('<p class="kredit">Foto dari Wikimedia Commons, dipotong dan digerakkan: ' + "; ".join(
+            f'<a href="https://commons.wikimedia.org/wiki/File:{alamat.rsplit("/", 1)[1]}" target="_blank" rel="noopener">{judul}</a>, {oleh}, {lis}'
+            for _, alamat, _, judul, oleh, lis in FOTO.values()) + ".</p>")
+
+
+def pencarian():
+    query = kepala("Hasil pencarian", "Pilih metode untuk melihat bagaimana urutannya berubah.")
+    with st.container(horizontal=True, gap="large", key="atur"):
+        metode = st.segmented_control("Metode", list(METODE), key="metode", width="content") or "Semantic Search"
+        top_k = st.segmented_control("Jumlah hasil", [5, 10, 15, 20], key="jumlah", width="content") or 5
+    st.caption(METODE[metode])
 
     if not query.strip():
-        st.html('<p class="kosong">Tulis query atau pilih salah satu contoh di atas.</p>')
+        st.html('<p class="kosong">Tulis query di atas, atau pilih salah satu contoh.</p>')
     else:
         scores = all_scores(query)[metode]
         order = [i for i in ic.ranking(scores)[:top_k] if scores[i] > 0]
@@ -113,7 +221,9 @@ with tab_cari:
             st.caption("Cuplikan adalah bagian isi berita yang paling dekat dengan query. Angka di kanan adalah skor; "
                        "skalanya berbeda antar metode. Skor tinggi berarti vektornya berdekatan, bukan jaminan dokumen relevan.")
 
-with tab_banding:
+
+def perbandingan():
+    query = kepala("Bandingkan metode", "Lima hasil teratas dari ketiga metode untuk query yang sama.")
     if not query.strip():
         st.html('<p class="kosong">Tulis query di atas untuk melihat lima hasil teratas ketiga metode berdampingan.</p>')
     else:
@@ -128,7 +238,9 @@ with tab_banding:
             col.html(f'<div class="lajur" style="--line:var(--{WARNA[m]})"><h3>{m}</h3>'
                      + (f'<ol class="jalur">{isi}</ol>' if isi else "<p>Tidak ada berita yang memuat kata pada query.</p>") + "</div>")
 
-with tab_eval:
+
+def evaluasi():
+    st.html('<div class="kepala"><h1>Evaluasi</h1><p>Seberapa tepat tiap metode menurut label relevansi pada ground truth.</p></div>')
     hasil = ic.ROOT / "hasil" / "ringkasan_metrik.csv"
     if not hasil.exists():
         st.info("Jalankan notebook terlebih dahulu untuk membuat tabel evaluasi.")
@@ -146,10 +258,23 @@ with tab_eval:
         teks = pd.read_csv(ic.DATA / "queries.csv").set_index("query_id")["query"]
         baris = "".join(
             f'<tr><th scope="row">{r[0]} {html.escape(teks[r[0]])}</th>'
-            + "".join(f'<td style="background:color-mix(in srgb, #1746a2 {6 + 94 * v:.0f}%, #fff);color:{"#fff" if v > .64 else "#1a2333"}">{koma(v, 2)}</td>'
+            + "".join(f'<td style="background:color-mix(in srgb, #f0a868 {4 + 96 * v:.0f}%, #17262e);color:{"#1c1206" if v > .5 else "#f3ede2"}">{koma(v, 2)}</td>'
                       for v in r[1:]) + "</tr>"
             for r in ap.values.tolist())
         st.subheader("Average Precision per query")
-        st.caption("Makin gelap, makin baik urutan hasilnya. Tidak ada metode yang terbaik di semua query.")
+        st.caption("Makin terang, makin baik urutan hasilnya. Tidak ada metode yang terbaik di semua query.")
         st.html('<div class="gulir"><table class="nilai peta"><thead><tr><th>Query</th>'
                 + "".join(f"<th>{c}</th>" for c in ap.columns[1:]) + f"</tr></thead><tbody>{baris}</tbody></table></div>")
+
+
+# Streamlit menghapus isi widget saat berpindah halaman; penugasan ulang ini mempertahankannya.
+for kunci, awal in {"query": "", "contoh": None, "metode": "Semantic Search", "jumlah": 5}.items():
+    st.session_state[kunci] = st.session_state.get(kunci, awal)
+
+df, bm25, sem = load_engine()
+st.html(f'<style>:root {{ --foto: url("{foto("pembuka")}"); }}</style>')
+kaca(key="kaca")
+hal_cari = st.Page(pencarian, title="Pencarian", url_path="pencarian")
+st.navigation([st.Page(beranda, title="Beranda", default=True), hal_cari,
+               st.Page(perbandingan, title="Perbandingan", url_path="perbandingan"),
+               st.Page(evaluasi, title="Evaluasi", url_path="evaluasi")], position="top").run()
