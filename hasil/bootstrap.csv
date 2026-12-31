@@ -1,0 +1,5 @@
+perbandingan,selisih MAP,batas bawah 95%,batas atas 95%,menang,seri,kalah
+Hybrid (RRF) - BM25,0.029,-0.029,0.089,7,3,5
+Hybrid (RRF) - Semantic Search,0.091,0.004,0.206,8,3,4
+BM25 - Semantic Search,0.063,-0.055,0.192,7,2,6
+BM25 - TF-IDF/VSM,0.059,0.007,0.118,7,4,4
