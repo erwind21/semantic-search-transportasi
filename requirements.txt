@@ -1,0 +1,11 @@
+sentence-transformers==6.3.0
+transformers==5.27.1
+scikit-learn==1.10.0
+PySastrawi==1.2.1
+numpy==2.6.0
+pandas==3.1.2
+matplotlib==3.11.2
+streamlit==1.69.0
+# Linux + Python 3.13 (Streamlit Cloud): PyTorch versi CPU, tanpa paket CUDA
+torch @ https://download-r2.pytorch.org/whl/cpu/torch-2.16.0%2Bcpu-cp313-cp313-manylinux_2_28_x86_64.whl ; sys_platform == "linux" and python_version == "3.13"
+torch==2.16.0 ; sys_platform != "linux" or python_version != "3.13"
