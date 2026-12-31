@@ -13,6 +13,8 @@ Sistem mencari 499 berita ANTARA News hasil crawling Tugas 1 dengan TF-IDF/VSM, 
 | Semantic Search | 0,633 | 0,694 | 0,913 | 0,698 |
 | Hybrid (RRF) | 0,687 | 0,772 | 1,000 | 0,789 |
 
+Uji tambahan: artikel dipecah menjadi potongan 200 kata (tumpang tindih 40) agar tidak terpotong pada 512 token. MAP Semantic Search menjadi 0,719 dan Hybrid Search 0,788. Aplikasi tetap memakai satu vektor per artikel.
+
 ## Menjalankan
 
 ```
