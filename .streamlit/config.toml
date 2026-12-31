@@ -1,9 +1,13 @@
+[server]
+enableStaticServing = true
+
 [theme]
-base = "light"
-primaryColor = "#1746a2"
-backgroundColor = "#e3ebf8"
-secondaryBackgroundColor = "#ffffff"
-textColor = "#1a2333"
-borderColor = "#b8c2d4"
-baseRadius = "10px"
+base = "dark"
+primaryColor = "#f0a868"
+backgroundColor = "#0c171d"
+secondaryBackgroundColor = "#17262e"
+textColor = "#f3ede2"
+borderColor = "#34464f"
+baseRadius = "8px"
 font = "Overpass:https://fonts.googleapis.com/css2?family=Overpass:wght@400;500;600;700;800&display=swap"
+headingFont = "'Libre Caslon Condensed':https://fonts.googleapis.com/css2?family=Libre+Caslon+Condensed:ital,wght@0,400..700;1,400..700&display=swap"
