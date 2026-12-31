@@ -1,0 +1,9 @@
+[theme]
+base = "light"
+primaryColor = "#1746a2"
+backgroundColor = "#e3ebf8"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#1a2333"
+borderColor = "#b8c2d4"
+baseRadius = "10px"
+font = "Overpass:https://fonts.googleapis.com/css2?family=Overpass:wght@400;500;600;700;800&display=swap"
