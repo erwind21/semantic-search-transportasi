@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 215">
+  <style>
+    .jalan { fill: none; stroke: #fff; stroke-width: 20; }
+    .mobil { fill: #1746a2; animation: melaju 7s linear infinite; }
+    .a { offset-path: path("M10 58 H170 C250 58 250 115 330 115 H500"); }
+    .b { offset-path: path("M10 172 H170 C250 172 250 115 330 115 H500"); animation-delay: -3.5s; }
+    @keyframes melaju { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+    @media (prefers-reduced-motion: reduce) { .mobil { animation: none; offset-distance: 30%; } }
+  </style>
+  <path class="jalan" d="M10 58 H170 C250 58 250 115 330 115 H500"/>
+  <path class="jalan" d="M10 172 H170 C250 172 250 115 330 115"/>
+  <path d="M496 88 L536 115 L496 142 Z" fill="#fff"/>
+  <rect class="mobil a" x="-11" y="-5" width="22" height="10" rx="4"/>
+  <rect class="mobil b" x="-11" y="-5" width="22" height="10" rx="4"/>
+</svg>

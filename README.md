@@ -30,6 +30,7 @@ Gunakan Python 3.13, termasuk pada Streamlit Cloud. Model (sekitar 470 MB) diund
 |---|---|
 | `Tugas3_Semantic_Search_Transportasi.ipynb` | Embedding, pencarian, perbandingan, dan evaluasi |
 | `app.py` | Prototipe Streamlit |
+| `gaya.css`, `jalan.svg`, `.streamlit/config.toml` | Tampilan aplikasi |
 | `ir_core.py` | Fungsi yang dipakai aplikasi (isinya sama dengan sel notebook) |
 | `data/` | Korpus, query, ground truth, token, dan embedding tersimpan |
 | `hasil/` | Tabel dan grafik evaluasi, dibuat oleh notebook |
